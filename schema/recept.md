@@ -17,8 +17,25 @@ opakovat.
 |---|---|---|---|
 | `chainId` | řetězec | ano | jedno z deseti ID výše |
 | `webUrl` | řetězec | ano | HTTPS odkaz na stránku letáků na přesném hostu daného řetězce (napevno v aplikaci) |
-| `logoUrl` | řetězec nebo `null` | ne | URL ikony na povoleném hostu. Allowlist log je zatím prázdný, takže hodnota musí být `null` |
+| `logoUrl` | řetězec nebo `null` | ne | URL ikony obchodu, nebo `null` (aplikace pak ukáže barvu a iniciálu). Jen `https`, port 443, bez userinfo, query a fragmentu, host musí být v allowlistu log **daného řetězce** (viz níže). Aplikace logo stahuje nejvýš jednou za 30 dní, přes přesměrování jen na hosty téhož řetězce, a po dvou 404 ho smaže |
 | `recipe` | řetězec nebo `null` | ne | jméno souboru receptu ve vydání. Řetězce jen s webovým odkazem (`albert`, `tesco`, `dm`) recept mít nesmí |
+
+**Allowlist hostů log** (pevně v aplikaci, sada ho nemůže rozšířit; stav k zadání 04b, 2026-12-04):
+
+| Řetězec | Povolený host |
+|---|---|
+| `lidl` | `www.lidl.cz` |
+| `albert` | `static.albert.cz` |
+| `billa` | `assets-eu-01.kc-usercontent.com`, jen cesta začínající `/0463a531-feb4-01ea-1c62-2927429dcf8a/` a segmenty z `[A-Za-z0-9._~-]` (bez `%`, `.` a `..`) |
+| `globus` | `www.globus.cz` |
+| `dm` | `www.dm.cz` |
+| `rossmann` | `www.rossmann.cz` |
+| `teta` | `www.tetadrogerie.cz` |
+| `kaufland`, `penny`, `tesco` | žádný, `logoUrl` musí být `null` |
+
+Hosty log se nesmí krýt s hosty endpointů receptů. Neplatný `logoUrl` odmítne **celou sadu**,
+proto ho před vydáním ověř proti této tabulce. Automatická kontrola v `scripts/overit.sh` zatím
+chybí (backlog vývojového repa B4-7).
 
 ## 2. Soubor receptu
 
