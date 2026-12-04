@@ -1,0 +1,18 @@
+# Privátní klíče a tajemství do repa nikdy nepatří (docs/podpis.md). Podpisový klíč leží
+# offline mimo jakýkoli git repozitář.
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+private*
+.env*
+# Výjimka: veřejné klíče Ed25519 (SPKI PEM). scripts/overit.sh odmítne v keys/ cokoli jiného.
+!/keys/*.pem
+!/keys/revokovane/*.pem
+
+# Dočasné soubory skriptů
+.manifest.sig.*
+*.tmp

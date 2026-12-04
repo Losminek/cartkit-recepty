@@ -1,0 +1,8 @@
+# Bajty dat jsou vázané na SHA-256 v manifestu a na podpis Ed25519. Git je nesmí měnit
+# (core.autocrlf, normalizace konců řádků), jinak vydání skončí chybou HASH nebo SIGNATURE.
+vydani/** -text
+keys/** -text
+*.json -text
+*.sig binary
+# Skripty musí mít LF i po checkoutu na Windows, jinak je bash nespustí.
+*.sh text eol=lf

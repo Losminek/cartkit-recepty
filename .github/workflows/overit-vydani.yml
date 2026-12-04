@@ -1,0 +1,108 @@
+# Publikované vydání r<N> -> ověřit podpis Ed25519, manifest, hashe a shodu s vydani/r<N> v gitu.
+# Vzor: NetKit .github/workflows/publish.yml (job verify). Workflow nemá žádné tajemství ani
+# podpisový klíč a nic nezapisuje. Je to kontrola navíc pro autora: důvěra aplikace stojí na
+# veřejných klíčích v APK, ne na tomto běhu ani na hostingu (docs/podpis.md).
+# Kontroluje jen obálku (scripts/overit.sh bez NAKUPY_DIR). Obsah receptů validuje
+# ReleaseCli lokálně před podpisem, protože vývojové repo je soukromé.
+# Akce jsou pinované na celé SHA.
+#
+# workflow_dispatch(tag) ověří znovu již publikované vydání. Draft vidí jen token s právem
+# zápisu, proto se drafty ověřují lokálně (scripts/overit.sh) a sem se nepouští.
+name: Ověření vydání
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag publikovaného vydání (r<N>), jen ověření"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: overit-vydani
+  cancel-in-progress: false
+
+# Explicitní bash = `bash --noprofile --norc -eo pipefail {0}`: chyba uvnitř roury (např. před tee)
+# shodí krok.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  overit:
+    name: Podpis, manifest a hashe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Tag vydání
+        id: tag
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if [[ ! $TAG =~ ^r[1-9][0-9]{0,17}$ ]]; then
+            echo "::error::Tag '$TAG' nemá tvar r<sequence>"
+            exit 1
+          fi
+          {
+            echo "tag=$TAG"
+            echo "sequence=${TAG#r}"
+          } >> "$GITHUB_OUTPUT"
+
+      # Klíče, skripty a vydani/r<N> se berou z commitu, na který ukazuje tag vydání.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+
+      - name: Stav vydání (publikované, immutable, latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          release="$RUNNER_TEMP/release.json"
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > "$release"
+          jq -e '.draft == false and .prerelease == false' "$release" > /dev/null \
+            || { echo "::error::$TAG je draft nebo prerelease, aplikace ho jako latest neuvidí"; exit 1; }
+          jq -e '.immutable == true' "$release" > /dev/null \
+            || { echo "::error::$TAG není immutable. Zapni Settings → sekce Releases → Enable release immutability (docs/podpis.md §2)"; exit 1; }
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          if [[ $latest != "$TAG" ]]; then
+            if [[ $EVENT == release ]]; then
+              echo "::error::latest je $latest, ne $TAG; aplikace čte releases/latest/download/manifest.json"
+              exit 1
+            fi
+            echo "::warning::latest je $latest, ověřuje se starší vydání $TAG"
+          fi
+
+      - name: Stáhnout assety vydání
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          mkdir "$RUNNER_TEMP/vydani"
+          gh release download "$TAG" --dir "$RUNNER_TEMP/vydani"
+          ls -l "$RUNNER_TEMP/vydani"
+
+      - name: Podpis, manifest a hashe (scripts/overit.sh)
+        env:
+          SEQUENCE: ${{ steps.tag.outputs.sequence }}
+        run: |
+          scripts/overit.sh --sequence "$SEQUENCE" "$RUNNER_TEMP/vydani" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Assety odpovídají vydani/r<N> v gitu bajt po bajtu
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          [[ -d vydani/$TAG ]] || { echo "::error::V commitu tagu chybí vydani/$TAG"; exit 1; }
+          diff -r "vydani/$TAG" "$RUNNER_TEMP/vydani"
+          echo "Assety $TAG jsou shodné s vydani/$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
