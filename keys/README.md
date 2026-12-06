@@ -38,4 +38,4 @@ workflow) a jako veřejný záznam, které klíče existují.
 
 | keyId | Vytvořen | Stav | V APK od verze | Poznámka |
 |---|---|---|---|---|
-| — | — | zatím žádný klíč | — | Klíč vygeneruje správce podle docs/podpis.md §3 |
+| `6a7c61c9d75ed506` | 2026-12-06 | aktivní | 1.0.0 | První klíč. Privátní klíč je u správce, šifrovaný heslem (scrypt). |
