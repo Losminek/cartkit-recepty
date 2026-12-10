@@ -1,7 +1,7 @@
 # shellcheck shell=bash disable=SC2034  # proměnné používají skripty, které soubor načítají
 # Společné funkce skriptů cartkit-recepty. Soubor se jen načítá (source), sám se nespouští.
-# Konstanty odpovídají kódu aplikace CartKit (vývojové repo CartKit, shared/.../flyer/BundleFormat.kt
-# a Limits.kt, zadání 04). Při změně formátu v aplikaci je nutné je upravit i zde a v schema/.
+# Limity manifestu, JSON a log odpovídají formátu sady v aplikaci CartKit (schéma 1 a 2).
+# Při změně formátu aktualizuj i schema/ a záložní hodnoty pro samostatné spuštění loga.py.
 
 shopt -s inherit_errexit
 
@@ -10,6 +10,9 @@ readonly SIGNATURE_BYTES=64        # Ed25519, RFC 8032 §5.1
 readonly RECIPE_BYTES=262144       # 256 KiB na soubor, RECIPE_BYTES
 readonly BUNDLE_BYTES=2097152      # 2 MiB soubory JSON, BUNDLE_BYTES
 readonly BUNDLE_FILES=64           # BUNDLE_FILES
+readonly LOGO_BYTES=65536          # 64 KiB na logo
+readonly LOGO_FILES=48             # počet log v sadě
+readonly LOGO_TOTAL=3145728        # 3 MiB na všechna loga
 readonly SCHEMA_2_MIN_APP=10002    # CartKit 1.0.2
 readonly SUPPORTED_SCHEMA=2        # schemaVersion, kterou zná aplikace
 # DER SubjectPublicKeyInfo pro Ed25519 (RFC 8410): SEQUENCE, AlgorithmIdentifier id-Ed25519, BIT STRING.
@@ -29,6 +32,11 @@ potrebuje() {
     for cmd in "$@"; do
         command -v "$cmd" >/dev/null || chyba "chybí příkaz $cmd"
     done
+}
+
+zpracuj_loga() {
+    python3 -I "$repo_root/scripts/loga.py" --max-bytes "$LOGO_BYTES" \
+        --max-files "$LOGO_FILES" --max-total "$LOGO_TOTAL" "$@"
 }
 
 velikost() {
@@ -91,7 +99,7 @@ release_cli() {
     [[ $dist =~ ^gradle-([0-9][0-9.]*)-(bin|all)\.zip$ ]] || chyba "neznámá distribuce Gradlu: $dist"
     version=${BASH_REMATCH[1]}
     # Gradle Wrapper identifikuje adresář distribuce pomocí MD5(URL) v soustavě 36.
-    cache_id=$(python3 - "$dist_url" <<'PYTHON'
+    cache_id=$(python3 -I - "$dist_url" <<'PYTHON'
 import hashlib
 import sys
 number = int.from_bytes(hashlib.md5(sys.argv[1].encode(), usedforsecurity=False).digest(), "big")

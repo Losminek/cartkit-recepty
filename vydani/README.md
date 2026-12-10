@@ -16,12 +16,13 @@ a commit s tímto adresářem je cílem tagu `r<N>`. Workflow `overit-vydani.yml
 Z kořene datového repa v prostředí JDK 21 a Android SDK s lokálně připravenou distribucí Gradlu a závislostmi spusť:
 
 ```bash
-NAKUPY_DIR='/home/daniel/Claude - workspace/Nakupy' scripts/sestavit.sh 2 keys/6a7c61c9d75ed506.pem
+NAKUPY_DIR=/cesta/ke/klonu/CartKit scripts/sestavit.sh 2 keys/6a7c61c9d75ed506.pem
 ```
 
 Skript vezme JSON z assets aplikace, doplní katalog a přidá PNG pro známá ID.
 `ReleaseCli manifest --min-app 10002` zapíše manifest schématu 2. Výsledkem je nepodepsané
-`vydani/r2/`. Výchozí `issuedAt` je čas commitu HEAD v `NAKUPY_DIR` (UTC).
+`vydani/r2/`. Výchozí `issuedAt` je pozdější ze dvou časů v UTC – času commitu HEAD
+v `NAKUPY_DIR` a času posledního commitu tohoto repa, který změnil `loga/`.
 Pro vlastní reprodukovatelný čas vydání nastav `SOURCE_DATE_EPOCH` na počet sekund od epochy.
 Stejné vstupy včetně času dávají stejné bajty. Existující vydání skript odmítne.
 

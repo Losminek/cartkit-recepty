@@ -76,12 +76,12 @@ def check_webp(data: bytes, frame: tuple[int, int] | None = None) -> None:
     require(still or has_frame, "chybí obraz WebP")
 
 
-def read_logo(path: Path) -> bytes:
+def read_logo(path: Path, max_bytes: int) -> bytes:
     require(not path.is_symlink() and path.is_file(), f"{path} není obyčejný soubor")
     with path.open("rb") as stream:
-        data = stream.read(MAX_BYTES + 1)
+        data = stream.read(max_bytes + 1)
     try:
-        require(0 < len(data) <= MAX_BYTES, "velikost mimo 1–65536 B")
+        require(0 < len(data) <= max_bytes, f"velikost mimo 1–{max_bytes} B")
         if path.suffix == ".png":
             require(len(data) >= 33 and data[:16] == b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR",
                     "neplatná signatura PNG nebo IHDR")
@@ -101,7 +101,7 @@ def unique_fields(pairs: list) -> dict:
     return obj
 
 
-def process(directory: Path, source: Path | None) -> None:
+def process(directory: Path, source: Path | None, max_bytes: int, max_files: int, max_total: int) -> None:
     catalog = directory / "chains.json"
     chains = json.loads(catalog.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
     require(isinstance(chains, list), "chains.json musí obsahovat pole")
@@ -120,6 +120,8 @@ def process(directory: Path, source: Path | None) -> None:
                 name = f"logo-{chain_id}.png"
                 chain["logo"] = name
                 logos[name] = png
+            else:
+                print(f"řetězec bez loga: {chain_id}", file=sys.stderr)
         logo = chain.get("logo")
         if logo is not None:
             require(isinstance(logo, str) and NAME.fullmatch(logo) is not None,
@@ -129,12 +131,17 @@ def process(directory: Path, source: Path | None) -> None:
     if source is None:
         logos = {p.name: p for p in directory.iterdir() if NAME.fullmatch(p.name)}
         require(references == logos.keys(), "odkazy logo v chains.json neodpovídají souborům")
-    require(len(logos) <= MAX_FILES, "více než 48 log")
+    else:
+        used = set(logos.values())
+        for png in sorted(source.glob("*.png")):
+            if png not in used and png.is_file():
+                print(f"nepoužitý soubor PNG: {png.name}", file=sys.stderr)
+    require(len(logos) <= max_files, f"více než {max_files} log")
     total = 0
     for name, path in sorted(logos.items()):
-        data = read_logo(path)
+        data = read_logo(path, max_bytes)
         total += len(data)
-        require(total <= MAX_TOTAL, "loga přesahují 3 MiB")
+        require(total <= max_total, f"loga přesahují {max_total} B")
         if source is not None:
             (directory / name).write_bytes(data)
     if source is not None:
@@ -145,8 +152,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sada", type=Path)
     parser.add_argument("--zdroj", type=Path, help="doplnit PNG z tohoto adresáře do pracovní sady")
+    parser.add_argument("--max-bytes", type=int, default=MAX_BYTES, help="nejvyšší velikost jednoho loga v B")
+    parser.add_argument("--max-files", type=int, default=MAX_FILES, help="nejvyšší počet log")
+    parser.add_argument("--max-total", type=int, default=MAX_TOTAL, help="nejvyšší celková velikost log v B")
     args = parser.parse_args()
     try:
-        process(args.sada, args.zdroj)
+        process(args.sada, args.zdroj, args.max_bytes, args.max_files, args.max_total)
     except (OSError, ValueError) as error:
         sys.exit(f"chyba: {error}")

@@ -4,10 +4,11 @@
 #   NAKUPY_DIR=<klon vývojového repa> scripts/sestavit.sh <sequence> <keys/KEYID.pem>
 #
 # 1. Zdroj je shared/src/androidMain/assets/flyer/recipes/ v NAKUPY_DIR (bez manifest.json
-#    a manifest.sig). Ten musí být v gitu čistý, aby šlo vydání dohledat ke commitu.
+#    a manifest.sig). Recepty i loga/ v datovém repu musí být v gitu čisté.
 # 2. sequence musí být vyšší než vydání přibalené v APK (manifest v assets) i než všechna
 #    vydání v adresáři vydani/. Hodnota se už nikdy nesmí použít znovu.
-# 3. keyId se odvodí z veřejného klíče v keys/, issuedAt je čas zdrojového commitu nebo SOURCE_DATE_EPOCH.
+# 3. keyId se odvodí z veřejného klíče v keys/. Pro issuedAt má přednost SOURCE_DATE_EPOCH,
+#    jinak se vezme pozdější z časů HEAD vývojového repa a posledního commitu měnícího loga/.
 # 4. Manifest vytvoří `ReleaseCli manifest` (Gradle --offline): seřadí soubory, spočítá SHA-256
 #    a velikosti a zvaliduje celou sadu stejným kódem jako aplikace.
 # Skript nic nepodepisuje, nic nestahuje a nic nenahrává. Další krok: scripts/podepsat.sh.
@@ -38,6 +39,8 @@ if [[ -n $stav ]]; then
     chyba "recepty v $zdroj mají necommitnuté změny"
 fi
 nakupy_commit=$(git -C "$nakupy" rev-parse HEAD)
+stav_log=$(git --no-optional-locks -C "$repo_root" status --porcelain --untracked-files=all -- loga)
+[[ -z $stav_log ]] || chyba "loga v $repo_root/loga mají necommitnuté změny"
 
 # Monotónní sequence: nad APK i nad každým vydáním v repu.
 apk_sequence=$(jq -er '.sequence | numbers' "$zdroj/manifest.json") || chyba "nelze přečíst sequence z APK manifestu"
@@ -52,7 +55,15 @@ shopt -u nullglob
 cil=$repo_root/vydani/r$sequence
 [[ ! -e $cil ]] || chyba "$cil už existuje"
 
-epoch=${SOURCE_DATE_EPOCH:-$(git -C "$nakupy" show -s --format=%ct "$nakupy_commit")}
+epoch=${SOURCE_DATE_EPOCH:-}
+if [[ -z $epoch ]]; then
+    epoch=$(git -C "$nakupy" show -s --format=%ct "$nakupy_commit")
+    logo_epoch=$(git -C "$repo_root" log -1 --format=%ct HEAD -- loga)
+    [[ -n $logo_epoch ]] || chyba "chybí commit s adresářem loga/"
+    if ((logo_epoch > epoch)); then
+        epoch=$logo_epoch
+    fi
+fi
 [[ $epoch =~ ^[0-9]+$ ]] || chyba "SOURCE_DATE_EPOCH musí být čas v celých sekundách od epochy"
 issued=$(date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ)
 work=$(pracovni_adresar)
@@ -73,7 +84,7 @@ done
 [[ -f $work/sada/chains.json ]] || chyba "ve zdroji chybí chains.json"
 
 [[ ! -L $repo_root/loga && -d $repo_root/loga ]] || chyba "chybí adresář zdrojových log"
-python3 "$repo_root/scripts/loga.py" "$work/sada" --zdroj "$repo_root/loga"
+zpracuj_loga "$work/sada" --zdroj "$repo_root/loga"
 release_cli manifest "$work/sada" "$sequence" "$issued" "$key" --min-app "$SCHEMA_2_MIN_APP"
 [[ -f $work/sada/manifest.json ]] || chyba "ReleaseCli nevytvořil manifest.json"
 

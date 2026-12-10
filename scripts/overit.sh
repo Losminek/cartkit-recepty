@@ -88,7 +88,8 @@ duplicitni=$(jq -c --stream 'select(length == 2) | .[0]' "$manifest" | sort | un
 
 jq -e -s --arg kid "$podepsal" --argjson schema "$SUPPORTED_SCHEMA" \
     --argjson minapp "$SCHEMA_2_MIN_APP" --argjson maxfiles "$BUNDLE_FILES" \
-    --argjson maxfile "$RECIPE_BYTES" --argjson maxtotal "$BUNDLE_BYTES" '
+    --argjson maxfile "$RECIPE_BYTES" --argjson maxtotal "$BUNDLE_BYTES" \
+    --argjson logobytes "$LOGO_BYTES" --argjson logofiles "$LOGO_FILES" --argjson logototal "$LOGO_TOTAL" '
     def logo: test("\\Alogo-[a-z0-9-]{1,40}\\.(png|webp)\\z");
     def jsonfile: test("\\A[a-z0-9-]{1,48}\\.json\\z") and . != "manifest.json";
     def int: type == "number" and . == floor;
@@ -102,20 +103,20 @@ jq -e -s --arg kid "$podepsal" --argjson schema "$SUPPORTED_SCHEMA" \
         and (.sequence | int) and .sequence >= 1
         and .keyId == $kid
         and (.issuedAt | type == "string"
-            and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?Z$"))
+            and test("\\A[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?Z\\z"))
         and (.files | type == "array")
         and (.schemaVersion as $v | all(.files[].path;
             type == "string" and (jsonfile or ($v == 2 and logo))))
         and all(.files[];
             type == "object" and keys == ["path", "sha256", "size"]
-            and (.sha256 | type == "string" and test("^[0-9a-f]{64}$"))
-            and (.size | int) and .size >= 0 and .size <= (if (.path | logo) then 65536 else $maxfile end))
+            and (.sha256 | type == "string" and test("\\A[0-9a-f]{64}\\z"))
+            and (.size | int) and .size >= 0 and .size <= (if (.path | logo) then $logobytes else $maxfile end))
         and ([.files[].path] | length == (unique | length))
         and any(.files[]; .path == "chains.json")
         and ([.files[] | select(.path | jsonfile)] |
             length <= $maxfiles and (map(.size) | add // 0) <= $maxtotal)
         and ([.files[] | select(.path | logo)] |
-            length <= 48 and (map(.size) | add // 0) <= 3145728)
+            length <= $logofiles and (map(.size) | add // 0) <= $logototal)
     )' "$manifest" >/dev/null || chyba "SCHEMA: manifest neodpovídá formátu 1 (viz schema/manifest.md)"
 
 man_sequence=$(jq -r '.sequence' "$manifest")
@@ -145,7 +146,7 @@ while IFS=$'\t' read -r path size hash; do
 done < <(jq -r '.files[] | [.path, (.size | tostring), .sha256] | @tsv' "$manifest")
 
 if jq -e '.schemaVersion == 2' "$manifest" >/dev/null; then
-    python3 "$repo_root/scripts/loga.py" "$dir"
+    zpracuj_loga "$dir"
 fi
 
 manifest_sha=$(sha256sum <"$manifest" | cut -c1-64)

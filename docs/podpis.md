@@ -116,7 +116,7 @@ Prostředí pro Gradle (JDK 21, SDK) podle `docs/toolchain.md` vývojového repa
 volají Gradle s `--offline`, nic nestahují.
 
 ```bash
-export NAKUPY_DIR=/cesta/ke/klonu/vyvojoveho-repa     # kořen vývojového repa (main, čistý)
+export NAKUPY_DIR=/cesta/ke/klonu/CartKit       # kořen vývojového repa (main, čistý)
 N=2                                             # poslední vydání + 1, první podepsané je 2
 KEY=keys/<keyId>.pem
 ```
@@ -130,8 +130,10 @@ KEY=keys/<keyId>.pem
    Zkopíruje recepty z `shared/src/androidMain/assets/flyer/recipes/` (bez manifestu)
    do `vydani/r$N/` a `ReleaseCli manifest` vytvoří deterministický `manifest.json`
    schématu 2 s `minAppVersionCode = 10002` a logy z `loga/`. Čas `issuedAt`
-   odpovídá commitu HEAD vývojového repa nebo proměnné `SOURCE_DATE_EPOCH`. Skript odmítne
-   necommitnuté recepty i číslo `N` nižší nebo rovné APK nebo existujícímu vydání. Vypíše commit zdroje, ten patří do poznámek k vydání.
+   určuje pozdější z časů commitu HEAD vývojového repa a posledního commitu měnícího `loga/`
+   v tomto repu. Přednost má `SOURCE_DATE_EPOCH`. Skript odmítne necommitnuté změny v receptech
+   či v `loga/` i číslo `N` nižší nebo rovné APK nebo existujícímu vydání. Vypíše commit
+   vývojového repa, který patří do poznámek k vydání.
 2. **Zkontrolovat obsah** proti předchozímu vydání: `diff -r vydani/r$((N-1)) vydani/r$N`
    (u prvního vydání proti assets v APK). Podepisuješ jen to, co jsi viděl.
 3. **Podepsat** (připojit médium, po podpisu odpojit):

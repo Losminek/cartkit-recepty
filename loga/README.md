@@ -9,8 +9,9 @@ podepsané sady dat z tohoto repa.
 > a slouží jen k identifikaci karty daného obchodu v aplikaci; na žádost vlastníka budou
 > odstraněna.**
 
-Stav: podklad připravený ručně 2026-12-10. Loga zatím nejsou součástí žádného vydání `vydani/r<N>/`.
-Sestavení r2 přidává PNG do vydání podle [schématu 2](../schema/README.md).
+Zdrojová loga byla připravena ručně 2026-12-10. Při sestavení r2 skript přidá do sady
+soubor `logo-<chainId>.png` pro každý řetězec z katalogu, který zde má vlastní PNG.
+Pole `logo` v katalogu na tento soubor odkazuje podle [schématu 2](../schema/README.md).
 
 ## Obsah
 
