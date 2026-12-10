@@ -7,7 +7,7 @@
 #    a manifest.sig). Ten musí být v gitu čistý, aby šlo vydání dohledat ke commitu.
 # 2. sequence musí být vyšší než vydání přibalené v APK (manifest v assets) i než všechna
 #    vydání v adresáři vydani/. Hodnota se už nikdy nesmí použít znovu.
-# 3. keyId se odvodí z veřejného klíče v keys/, issuedAt je aktuální čas v UTC.
+# 3. keyId se odvodí z veřejného klíče v keys/, issuedAt je čas zdrojového commitu nebo SOURCE_DATE_EPOCH.
 # 4. Manifest vytvoří `ReleaseCli manifest` (Gradle --offline): seřadí soubory, spočítá SHA-256
 #    a velikosti a zvaliduje celou sadu stejným kódem jako aplikace.
 # Skript nic nepodepisuje, nic nestahuje a nic nenahrává. Další krok: scripts/podepsat.sh.
@@ -24,7 +24,7 @@ usage() {
 [[ $# -eq 2 ]] || usage
 sequence=$1 pubkey=$2
 [[ $sequence =~ ^[1-9][0-9]{0,17}$ ]] || chyba "sequence musí být kladné celé číslo"
-potrebuje openssl jq git sha256sum od
+potrebuje openssl jq git sha256sum od python3
 nakupy=${NAKUPY_DIR:?Nastav NAKUPY_DIR na kořen klonu vývojového repa CartKit}
 zdroj=$nakupy/shared/src/androidMain/assets/flyer/recipes
 [[ -d $zdroj ]] || chyba "v NAKUPY_DIR chybí $zdroj"
@@ -33,7 +33,8 @@ key=$(key_id "$pubkey")
 [[ -f $keys_dir/$key.pem ]] || chyba "klíč $key není v $keys_dir (nejdřív ho přidej do keys/)"
 
 # Zdroj musí odpovídat commitu, jinak vydání nejde dohledat.
-if [[ -n $(git -C "$nakupy" status --porcelain -- "$zdroj") ]]; then
+stav=$(git --no-optional-locks -C "$nakupy" status --porcelain -- shared/src/androidMain/assets/flyer/recipes)
+if [[ -n $stav ]]; then
     chyba "recepty v $zdroj mají necommitnuté změny"
 fi
 nakupy_commit=$(git -C "$nakupy" rev-parse HEAD)
@@ -51,9 +52,12 @@ shopt -u nullglob
 cil=$repo_root/vydani/r$sequence
 [[ ! -e $cil ]] || chyba "$cil už existuje"
 
-issued=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+epoch=${SOURCE_DATE_EPOCH:-$(git -C "$nakupy" show -s --format=%ct "$nakupy_commit")}
+[[ $epoch =~ ^[0-9]+$ ]] || chyba "SOURCE_DATE_EPOCH musí být čas v celých sekundách od epochy"
+issued=$(date -u -d "@$epoch" +%Y-%m-%dT%H:%M:%SZ)
 work=$(pracovni_adresar)
-trap 'rm -rf -- "$work"' EXIT
+stage=''
+trap 'rm -rf -- "$work"; if [[ -n $stage ]]; then rm -rf -- "$stage"; fi' EXIT
 mkdir -- "$work/sada"
 
 shopt -s nullglob
@@ -68,12 +72,17 @@ for f in "${soubory[@]}"; do
 done
 [[ -f $work/sada/chains.json ]] || chyba "ve zdroji chybí chains.json"
 
-release_cli manifest "$work/sada" "$sequence" "$issued" "$key"
+[[ ! -L $repo_root/loga && -d $repo_root/loga ]] || chyba "chybí adresář zdrojových log"
+python3 "$repo_root/scripts/loga.py" "$work/sada" --zdroj "$repo_root/loga"
+release_cli manifest "$work/sada" "$sequence" "$issued" "$key" --min-app "$SCHEMA_2_MIN_APP"
 [[ -f $work/sada/manifest.json ]] || chyba "ReleaseCli nevytvořil manifest.json"
 
 mkdir -p -- "$repo_root/vydani"
-mkdir -- "$cil"
-cp -- "$work/sada/"* "$cil/"
+stage=$(mktemp -d -- "$repo_root/vydani/.r$sequence.XXXXXX")
+cp -- "$work/sada/"* "$stage/"
+chmod --reference="$repo_root/vydani" "$stage"
+mv -T -- "$stage" "$cil"
+stage=''
 
 echo "Sestaveno: $cil"
 echo "  sequence=$sequence issuedAt=$issued keyId=$key"

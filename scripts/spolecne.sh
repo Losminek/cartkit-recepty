@@ -8,9 +8,10 @@ shopt -s inherit_errexit
 readonly MANIFEST_BYTES=65536     # 64 KiB, MANIFEST_BYTES
 readonly SIGNATURE_BYTES=64        # Ed25519, RFC 8032 §5.1
 readonly RECIPE_BYTES=262144       # 256 KiB na soubor, RECIPE_BYTES
-readonly BUNDLE_BYTES=2097152      # 2 MiB celá sada, BUNDLE_BYTES
+readonly BUNDLE_BYTES=2097152      # 2 MiB soubory JSON, BUNDLE_BYTES
 readonly BUNDLE_FILES=64           # BUNDLE_FILES
-readonly SUPPORTED_SCHEMA=1        # schemaVersion, kterou zná aplikace
+readonly SCHEMA_2_MIN_APP=10002    # CartKit 1.0.2
+readonly SUPPORTED_SCHEMA=2        # schemaVersion, kterou zná aplikace
 # DER SubjectPublicKeyInfo pro Ed25519 (RFC 8410): SEQUENCE, AlgorithmIdentifier id-Ed25519, BIT STRING.
 readonly ED25519_SPKI_PREFIX=302a300506032b6570032100
 
@@ -83,7 +84,29 @@ release_cli() {
     for arg in "$@"; do
         [[ $arg =~ ^[A-Za-z0-9/._:+-]+$ ]] || chyba "argument pro ReleaseCli obsahuje nepovolený znak: $arg"
     done
-    (cd -- "$nakupy" && ./gradlew --offline --no-daemon --quiet --dependency-verification strict \
+    local dist_url dist version base gradle cache_id
+    dist_url=$(sed -n 's/^distributionUrl=//p' "$nakupy/gradle/wrapper/gradle-wrapper.properties")
+    dist_url=${dist_url//\\:/:}
+    dist=${dist_url##*/}
+    [[ $dist =~ ^gradle-([0-9][0-9.]*)-(bin|all)\.zip$ ]] || chyba "neznámá distribuce Gradlu: $dist"
+    version=${BASH_REMATCH[1]}
+    # Gradle Wrapper identifikuje adresář distribuce pomocí MD5(URL) v soustavě 36.
+    cache_id=$(python3 - "$dist_url" <<'PYTHON'
+import hashlib
+import sys
+number = int.from_bytes(hashlib.md5(sys.argv[1].encode(), usedforsecurity=False).digest(), "big")
+digits = ""
+while number:
+    number, digit = divmod(number, 36)
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"[digit] + digits
+print(digits or "0")
+PYTHON
+    )
+    base=${GRADLE_USER_HOME:-$HOME/.gradle}/wrapper/dists/${dist%.zip}/$cache_id
+    gradle=$base/gradle-$version/bin/gradle
+    # Wrapper bez cache stahuje i s --offline. Spusť přímo již rozbalenou distribuci.
+    [[ -f $base/$dist.ok && -x $gradle ]] || chyba "v $base chybí lokálně instalovaná distribuce $dist pro offline sestavení"
+    (cd -- "$nakupy" && "$gradle" --offline --no-daemon --quiet --dependency-verification strict \
         :shared:jvmRun --args="$*")
 }
 

@@ -10,14 +10,13 @@ podepsané sady dat z tohoto repa.
 > odstraněna.**
 
 Stav: podklad připravený ručně 2026-12-10. Loga zatím nejsou součástí žádného vydání `vydani/r<N>/`.
-Formát vydání (`schema/README.md`) dnes připouští jen manifest, podpis, `chains.json` a recepty.
-Zařazení log do sady proto vyžaduje změnu formátu a aplikace a řeší se samostatně.
+Sestavení r2 přidává PNG do vydání podle [schématu 2](../schema/README.md).
 
 ## Obsah
 
 | Cesta | Obsah |
 |---|---|
-| `<id>.png` | široké logo připravené pro aplikaci, `id` odpovídá `id` řetězce v `chains.json` |
+| `<id>.png` | široké logo připravené pro aplikaci, `id` odpovídá `chainId` řetězce v `chains.json` |
 | `zdroj/<id>.svg\|png\|jpg` | původní soubor, ze kterého se logo vyrenderovalo, bajt po bajtu shodný se staženým |
 | `zdroje.tsv` | odkud logo je, licence na Commons, barva dlaždice, rozměry, velikost a SHA-256 PNG |
 

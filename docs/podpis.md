@@ -129,8 +129,9 @@ KEY=keys/<keyId>.pem
 
    Zkopíruje recepty z `shared/src/androidMain/assets/flyer/recipes/` (bez manifestu)
    do `vydani/r$N/` a `ReleaseCli manifest` vytvoří deterministický `manifest.json`
-   s `issuedAt` = teď v UTC. Odmítne necommitnuté recepty, `N` nižší nebo rovné APK nebo
-   existujícímu vydání. Vypíše commit zdroje, ten patří do poznámek k vydání.
+   schématu 2 s `minAppVersionCode = 10002` a logy z `loga/`. Čas `issuedAt`
+   odpovídá commitu HEAD vývojového repa nebo proměnné `SOURCE_DATE_EPOCH`. Skript odmítne
+   necommitnuté recepty i číslo `N` nižší nebo rovné APK nebo existujícímu vydání. Vypíše commit zdroje, ten patří do poznámek k vydání.
 2. **Zkontrolovat obsah** proti předchozímu vydání: `diff -r vydani/r$((N-1)) vydani/r$N`
    (u prvního vydání proti assets v APK). Podepisuješ jen to, co jsi viděl.
 3. **Podepsat** (připojit médium, po podpisu odpojit):
@@ -177,8 +178,8 @@ KEY=keys/<keyId>.pem
    odkazu, který čte aplikace:
    `curl -fsSL https://github.com/Losminek/cartkit-recepty/releases/latest/download/manifest.json | jq .sequence`.
    S novějším `gh` navíc `gh release verify r$N`.
-10. **Při dalším vydání APK** přibal do assets přesné bajty posledního podepsaného vydání
-    (`manifest.json`, `manifest.sig` a soubory), včetně jeho `sequence` a `keyId` (D15).
+10. **Při dalším vydání APK** zachovej podle D44 samostatnou přibalenou sadu bez log
+    (`sequence = 1`, `keyId = "apk"`).
 
 ### Když se něco pokazí
 

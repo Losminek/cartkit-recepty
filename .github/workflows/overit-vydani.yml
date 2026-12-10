@@ -2,7 +2,7 @@
 # Vzor: NetKit .github/workflows/publish.yml (job verify). Workflow nemá žádné tajemství ani
 # podpisový klíč a nic nezapisuje. Je to kontrola navíc pro autora: důvěra aplikace stojí na
 # veřejných klíčích v APK, ne na tomto běhu ani na hostingu (docs/podpis.md).
-# Kontroluje jen obálku (scripts/overit.sh bez NAKUPY_DIR). Obsah receptů validuje
+# Kontroluje obálku a loga (scripts/overit.sh bez NAKUPY_DIR). Obsah receptů validuje
 # ReleaseCli lokálně před podpisem, protože vývojové repo je soukromé.
 # Akce jsou pinované na celé SHA.
 #
@@ -35,7 +35,7 @@ defaults:
 
 jobs:
   overit:
-    name: Podpis, manifest a hashe
+    name: Podpis, manifest, hashe a loga
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -93,7 +93,7 @@ jobs:
           gh release download "$TAG" --dir "$RUNNER_TEMP/vydani"
           ls -l "$RUNNER_TEMP/vydani"
 
-      - name: Podpis, manifest a hashe (scripts/overit.sh)
+      - name: Podpis, manifest, hashe a loga (scripts/overit.sh)
         env:
           SEQUENCE: ${{ steps.tag.outputs.sequence }}
         run: |

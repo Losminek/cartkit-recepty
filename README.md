@@ -8,7 +8,8 @@ Repo obsahuje jen data a nástroje k jejich vydání:
 
 | Cesta | Obsah |
 |---|---|
-| `vydani/r<N>/` | vydané sady: `manifest.json`, `manifest.sig` a soubory receptů, bajt po bajtu shodné s assety vydání `r<N>` |
+| `vydani/r<N>/` | vydané sady: `manifest.json`, `manifest.sig` a soubory katalogu, receptů, prodejen a log, bajt po bajtu shodné s assety vydání `r<N>` |
+| `loga/` | připravená PNG řetězců a [uvedení zdrojů](loga/ATTRIBUTION.md) |
 | `keys/` | veřejné klíče Ed25519, kterými se sady podepisují ([keys/README.md](keys/README.md)) |
 | `schema/` | popis formátu manifestu, katalogu a receptu ([schema/README.md](schema/README.md)) |
 | `scripts/` | skripty pro lokální sestavení, podpis a ověření vydání |
@@ -27,8 +28,9 @@ sady tento allowlist ani limity nerozšiřuje.
 
 ## Jak aplikace sadu čte
 
-Aplikace se sadou z tohoto repa zatím nepracuje, stahování přijde v připravované verzi. Popis níže
-odpovídá schválenému návrhu.
+Sada r2 používá `schemaVersion: 2` a `minAppVersionCode: 10002` (CartKit 1.0.2).
+CartKit 1.0.1 ji odmítne už v hlavičce jako `NEWER_APP`, před stažením receptů a log,
+a dál používá svou přibalenou sadu.
 
 1. Nejvýš jednou za 24 hodin stáhne
    `https://github.com/Losminek/cartkit-recepty/releases/latest/download/manifest.json`
@@ -67,9 +69,10 @@ První podepsané vydání je `r2`. Sada přibalená v prvním APK má `sequence
 
 Názvy obchodních řetězců v receptech a v `chains.json` slouží jen k označení, s jakým webem
 recept pracuje. Ochranné známky patří jejich vlastníkům. Projekt s řetězci nespolupracuje
-a nic nenaznačuje jejich souhlas. Repo **neobsahuje loga ani obsah letáků**: žádné obrázky,
-ceny ani texty z webů řetězců. Leták si stahuje až aplikace v telefonu uživatele přímo
-z webu řetězce a nikam ho dál nešíří.
+a nic nenaznačuje jejich souhlas. Ve vydání jsou loga pro identifikaci karet a výběr obchodu.
+Pole `logo` v katalogu odkazuje na soubor ověřený manifestem. Na žádost vlastníka lze
+logo odebrat dalším vydáním. Leták si stahuje aplikace v telefonu přímo z webu řetězce.
+Zdroje a licence jednotlivých log uvádí [přehled log](loga/ATTRIBUTION.md).
 
 ## Ověření vydání
 
@@ -78,14 +81,14 @@ gh release download r<N> --repo Losminek/cartkit-recepty --dir /tmp/r<N>
 scripts/overit.sh --sequence <N> /tmp/r<N>
 ```
 
-Skript potřebuje `bash`, `openssl` 3.x, `jq` a `sha256sum`. Ověří podpis klíči z `keys/`,
-tvar manifestu, úplnost a SHA-256 všech souborů. Stejnou kontrolu dělá workflow
+Skript potřebuje `bash`, `openssl` 3.x, `jq`, `sha256sum` a Python 3.10+. Ověří podpis klíči z `keys/`,
+tvar manifestu, úplnost, délky a SHA-256 všech souborů i odkazy, formát a rozměry log. Stejnou kontrolu dělá workflow
 `.github/workflows/overit-vydani.yml` po publikaci každého vydání.
 
 ## Licence
 
 Obsah repa je uvolněn pod **CC0 1.0 Universal** ([LICENSE](LICENSE), SPDX `CC0-1.0`).
-CC0 se týká jen práv autora repa. **Nepokrývá ochranné známky, názvy ani obsah webů
+CC0 se týká jen práv autora repa. **Nepokrývá loga, ochranné známky, názvy ani obsah webů
 obchodních řetězců** (CC0 §4a a §4c), na které recepty odkazují. Ta zůstávají vlastníkům.
 
 ## Kontakt
@@ -104,7 +107,8 @@ App link: TODO.
   fixed interpreter where to fetch a store's current flyer. Recipes are never executed as code:
   no JavaScript, no expressions, no author-supplied regexes. Allowed hosts and limits are
   hard-coded in the app and a signature never extends them.
-- **How the app reads it** (planned, not yet in a released app version). At most once a day it fetches
+- **How the app reads it.** Schema 2 adds logo files and requires `minAppVersionCode` ≥ 10002.
+  Version 1.0.1 rejects r2 at the header and keeps its bundled recipes. At most once a day it fetches
   `…/releases/latest/download/manifest.json` and `manifest.sig`, verifies the Ed25519
   signature over the exact manifest bytes against public keys built into the APK, then fetches
   the listed files from the same release `r<sequence>` and checks each length and SHA-256.
@@ -112,9 +116,9 @@ App link: TODO.
   maintainer; CI never has it. `sequence` is strictly increasing and never reused (rollback
   protection). Every release is an immutable GitHub release tagged `r<sequence>`. Key rotation
   and revocation ship only with a new app version.
-- **Trademarks.** Store names belong to their owners. This repository contains no logos and
-  no flyer content. The project is not affiliated with any store.
-- **Licence.** CC0-1.0 ([LICENSE](LICENSE)). It does not cover the trademarks, names or website
+- **Trademarks.** Store names and logos belong to their owners. Logos identify the stores
+  in the app. The project is independent of the stores. [Logo credits](loga/ATTRIBUTION.md)
+- **Licence.** CC0-1.0 ([LICENSE](LICENSE)). It does not cover the logos, trademarks, names or website
   content of the stores the recipes refer to.
 - **Contact.** Daniel Lošák, info@losak.cz. Report signing problems or a suspected key
   compromise privately, see [SECURITY.md](SECURITY.md).

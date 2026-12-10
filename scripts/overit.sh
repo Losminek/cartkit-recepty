@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Ověří vydání sady receptů: podpis Ed25519 nad přesnými bajty manifest.json, tvar manifestu,
-# úplnost adresáře, velikosti a SHA-256 všech souborů.
+# úplnost adresáře, velikosti a SHA-256 všech souborů, odkazy a hlavičky log.
 #
 #   scripts/overit.sh [--sequence N] [--klic VEREJNY.pem]... <adresář-vydání>
 #
 # Bez --klic zkouší všechny klíče keys/*.pem. Podpis klíčem z keys/revokovane/ skončí chybou.
 # S proměnnou NAKUPY_DIR navíc spustí `ReleaseCli verify` z Nakupy přes Gradle --offline:
 # stejný kód jako v aplikaci, včetně validace receptů a katalogu chains.json.
-# Bez NAKUPY_DIR jde jen o nezávislou kontrolu obálky (podpis, manifest, hashe). Obsah receptů
+# Bez NAKUPY_DIR jde jen o nezávislou kontrolu obálky a log. Obsah receptů
 # tím ověřený není. Tuto variantu používá workflow, protože vývojové repo je soukromé.
 # Skript nic nestahuje a mimo dočasný adresář nic nezapisuje.
 set -euo pipefail
@@ -33,7 +33,7 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n $dir ]] || usage
 [[ -z $sequence || $sequence =~ ^[1-9][0-9]{0,17}$ ]] || chyba "--sequence musí být kladné celé číslo"
-potrebuje openssl jq sha256sum od find sort
+potrebuje openssl jq sha256sum od find sort python3
 [[ -d $dir && ! -L $dir ]] || chyba "$dir není adresář"
 
 manifest=$dir/manifest.json
@@ -87,7 +87,10 @@ duplicitni=$(jq -c --stream 'select(length == 2) | .[0]' "$manifest" | sort | un
 [[ -z $duplicitni ]] || chyba "SCHEMA: duplicitní klíč v manifestu: $duplicitni"
 
 jq -e -s --arg kid "$podepsal" --argjson schema "$SUPPORTED_SCHEMA" \
-    --argjson maxfiles "$BUNDLE_FILES" --argjson maxfile "$RECIPE_BYTES" --argjson maxtotal "$BUNDLE_BYTES" '
+    --argjson minapp "$SCHEMA_2_MIN_APP" --argjson maxfiles "$BUNDLE_FILES" \
+    --argjson maxfile "$RECIPE_BYTES" --argjson maxtotal "$BUNDLE_BYTES" '
+    def logo: test("\\Alogo-[a-z0-9-]{1,40}\\.(png|webp)\\z");
+    def jsonfile: test("\\A[a-z0-9-]{1,48}\\.json\\z") and . != "manifest.json";
     def int: type == "number" and . == floor;
     length == 1 and (.[0] |
         type == "object"
@@ -95,19 +98,24 @@ jq -e -s --arg kid "$podepsal" --argjson schema "$SUPPORTED_SCHEMA" \
         and .format == 1
         and (.schemaVersion | int) and .schemaVersion >= 1 and .schemaVersion <= $schema
         and ((has("minAppVersionCode") | not) or (.minAppVersionCode | int and . >= 1))
+        and (.schemaVersion != 2 or .minAppVersionCode >= $minapp)
         and (.sequence | int) and .sequence >= 1
         and .keyId == $kid
         and (.issuedAt | type == "string"
             and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?Z$"))
-        and (.files | type == "array" and length <= $maxfiles)
+        and (.files | type == "array")
+        and (.schemaVersion as $v | all(.files[].path;
+            type == "string" and (jsonfile or ($v == 2 and logo))))
         and all(.files[];
             type == "object" and keys == ["path", "sha256", "size"]
-            and (.path | type == "string" and test("^[a-z0-9-]{1,48}\\.json$")) and .path != "manifest.json"
             and (.sha256 | type == "string" and test("^[0-9a-f]{64}$"))
-            and (.size | int) and .size >= 0 and .size <= $maxfile)
+            and (.size | int) and .size >= 0 and .size <= (if (.path | logo) then 65536 else $maxfile end))
         and ([.files[].path] | length == (unique | length))
         and any(.files[]; .path == "chains.json")
-        and ([.files[].size] | add // 0) <= $maxtotal
+        and ([.files[] | select(.path | jsonfile)] |
+            length <= $maxfiles and (map(.size) | add // 0) <= $maxtotal)
+        and ([.files[] | select(.path | logo)] |
+            length <= 48 and (map(.size) | add // 0) <= 3145728)
     )' "$manifest" >/dev/null || chyba "SCHEMA: manifest neodpovídá formátu 1 (viz schema/manifest.md)"
 
 man_sequence=$(jq -r '.sequence' "$manifest")
@@ -136,6 +144,10 @@ while IFS=$'\t' read -r path size hash; do
     pocet=$((pocet + 1))
 done < <(jq -r '.files[] | [.path, (.size | tostring), .sha256] | @tsv' "$manifest")
 
+if jq -e '.schemaVersion == 2' "$manifest" >/dev/null; then
+    python3 "$repo_root/scripts/loga.py" "$dir"
+fi
+
 manifest_sha=$(sha256sum <"$manifest" | cut -c1-64)
 echo "OK obálka: sequence=$man_sequence issuedAt=$man_issued keyId=$podepsal souborů=$pocet manifest-sha256=$manifest_sha"
 
@@ -151,5 +163,5 @@ if [[ -n ${NAKUPY_DIR:-} ]]; then
     release_cli verify "$work/sada" "$work/klic.pem"
     echo "OK ReleaseCli verify (Nakupy: $(git -C "$NAKUPY_DIR" rev-parse --short HEAD 2>/dev/null || echo neznámý commit))"
 else
-    echo "Pozn.: bez NAKUPY_DIR se obsah receptů nevalidoval (jen podpis, manifest a hashe)."
+    echo "Pozn.: bez NAKUPY_DIR se obsah receptů nevalidoval (ověřena obálka a případná loga)."
 fi
