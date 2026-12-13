@@ -1,7 +1,7 @@
 # Loga obchodů
 
 Loga řetězců pro dlaždice karet a kulaté avatary v aplikaci CartKit (rozhodnutí D44).
-Dlaždice karty má poměr 1,586:1 (formát ID-1). Plochu vyplní barva obchodu `barva_dlazdice`
+Dlaždice karty má poměr 1,586:1 (formát ID-1). Plochu vyplní barva obchodu nastavená v aplikaci
 a na ni aplikace vykreslí logo. Aplikace loga nestahuje z webů obchodů, dostane je jako součást
 podepsané sady dat z tohoto repa.
 
@@ -9,7 +9,7 @@ podepsané sady dat z tohoto repa.
 > a slouží jen k identifikaci karty daného obchodu v aplikaci; na žádost vlastníka budou
 > odstraněna.**
 
-Zdrojová loga byla připravena ručně 2026-12-10. Při sestavení r2 skript přidá do sady
+Zdrojová loga byla připravena ručně 2026-12-10. Při sestavení skript přidá do sady
 soubor `logo-<chainId>.png` pro každý řetězec z katalogu, který zde má vlastní PNG.
 Pole `logo` v katalogu na tento soubor odkazuje podle [schématu 2](../schema/README.md).
 
@@ -32,9 +32,23 @@ Sloupce `zdroje.tsv`:
 | `barva_dlazdice` | barva pozadí dlaždice jako ARGB `0xFFRRGGBB` |
 | `sirka`, `vyska`, `bajty`, `sha256` | vlastnosti souboru `<id>.png` |
 | `poznamka` | výhrady (varianta loga, nízké rozlišení zdroje, chybějící logo) |
+| `podlozka` | zaoblený podklad v PNG podle Danielova výběru pro r3 ze dne 2026-12-13. Prázdné pole ponechá původní logo, `bila` přidá bílou (#FFFFFF), `tmava` tmavě šedou (#202020). |
 
 Řetězec bez řádku s PNG (prázdné `sirka` atd.) logo nemá. Aplikace pro něj použije zálohu podle
 D20: barvu a iniciálu.
+
+## Kontrastní podložky pro r3
+
+CartKit 1.2 vykresluje logo přímo na barvu karty. Sloupec `barva_dlazdice` se ve schématu 2
+do katalogu nepřenáší, takže například červený nápis Rossmann splýval s červenou kartou.
+Podložka je součástí PNG a funguje i ve vydané aplikaci. Bílou dostalo 13 log, tmavou COOP,
+OBI a MOL. BILLA, Globus a dalších 21 log má původní PNG.
+
+Pro opakovanou přípravu vezmi PNG bez podložek z `vydani/r2/logo-<id>.png`, v pracovním
+adresáři je pojmenuj `<id>.png` a spusť
+`python3 -I scripts/loga.py VYSTUP --pripravit-png ORIGINALY --tabulka loga/zdroje.tsv`.
+Ve verzi 1.3 převezme volbu barvy dlaždice pole `tileColor`. Při přechodu se pro těchto 16 log
+obnoví PNG bez podložek a aktualizují se jejich údaje v TSV.
 
 ## Licence a výhrady
 
@@ -49,7 +63,7 @@ D20: barvu a iniciálu.
   jiný zdroj.
 - **Upravená loga.** BILLA je přebarvená na bílou podle oficiální ikony webu (bílé BILLA na žluté).
   U Notina je odříznutý slogan. U COOP a Sportisimo je odstraněné bílé pozadí rastrového zdroje.
-  Ostatní loga jsou jen oříznutá a zmenšená.
+  U původních PNG z r2 spočívala úprava ostatních log v ořezu a zmenšení.
 - **Loga z webů řetězců** (`licence_poznamka` „oficiální web řetězce“) jsou stažená jednorázově
   a ručně, jedním požadavkem na soubor, s obecným User-Agentem. Žádná ochrana (Cloudflare, captcha)
   se neobcházela. Kde web automat odmítl, logo se bralo z Commons, nebo zůstalo nenalezené.

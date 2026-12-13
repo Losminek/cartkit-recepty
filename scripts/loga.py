@@ -1,17 +1,21 @@
 """Příprava a kontrola souborů log podle BundleChains, BundleFormat a BundleLogo."""
 
 import argparse
+import csv
 import json
 import re
 import struct
 import sys
+from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 MAX_BYTES = 64 * 1024
 MAX_FILES = 48
 MAX_TOTAL = 3 * 1024 * 1024
 MAX_EDGE = 1024
+PLATES = {"bila": "#FFFFFF", "tmava": "#202020"}
 ID = re.compile(r"[a-z0-9-]{1,40}")
 NAME = re.compile(r"logo-[a-z0-9-]{1,40}\.(?:png|webp)")
 
@@ -101,6 +105,68 @@ def unique_fields(pairs: list) -> dict:
     return obj
 
 
+def plate_png(data: bytes, color: str, max_bytes: int) -> bytes:
+    # Pillow je potřeba jen při přípravě odvozených PNG.
+    from PIL import Image, ImageDraw
+
+    with Image.open(BytesIO(data)) as original:
+        logo = original.convert("RGBA")
+    bounds = logo.getchannel("A").getbbox()
+    if bounds is None:
+        raise ValueError("prázdné logo")
+    logo = logo.crop(bounds)
+    padding = max(4, round(logo.height * 0.12))
+    size = (logo.width + 2 * padding, logo.height + 2 * padding)
+    # Vyhlaď jen masku zaoblení, barvy a kresbu samotného loga zachovej.
+    mask = Image.new("L", (4 * size[0], 4 * size[1]))
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, mask.width - 1, mask.height - 1), radius=4 * padding, fill=255)
+    plate = Image.new("RGBA", size, color)
+    plate.putalpha(mask.resize(size, Image.Resampling.LANCZOS))
+    plate.alpha_composite(logo, (padding, padding))
+    plate.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
+    stream = BytesIO()
+    plate.save(stream, format="PNG", optimize=True)
+    if stream.tell() > max_bytes:
+        stream = BytesIO()
+        plate.quantize(colors=256, method=Image.Quantize.FASTOCTREE).save(
+            stream, format="PNG", optimize=True)
+    return stream.getvalue()
+
+
+def prepare_pngs(source: Path, table: Path, output: Path, max_bytes: int,
+                 max_files: int, max_total: int) -> None:
+    require(not output.exists() and not output.is_symlink(),
+            f"výstup musí být nový adresář: {output}")
+    files = {path.stem: path for path in source.glob("*.png")}
+    require(0 < len(files) <= max_files, f"počet vstupních PNG mimo 1–{max_files}")
+    with table.open(encoding="utf-8", newline="") as stream:
+        rows = csv.DictReader(stream, delimiter="\t")
+        require("id" in (rows.fieldnames or []), "chybí sloupec id")
+        plates = {}
+        for row in rows:
+            chain = row["id"]
+            require(chain not in plates and ID.fullmatch(chain) is not None, f"neplatné id: {chain}")
+            plate = row.get("podlozka", "")
+            require(plate == "" or plate in PLATES, f"{chain}: neplatná podložka {plate!r}")
+            require(not plate or chain in files, f"{chain}: chybí PNG pro podložku")
+            plates[chain] = plate
+    require(files.keys() <= plates.keys(), "některé PNG nemá řádek v tabulce")
+    total = 0
+    with TemporaryDirectory(dir=output.parent) as temp:
+        staged = Path(temp) / "loga"
+        staged.mkdir()
+        for chain, path in sorted(files.items()):
+            data = read_logo(path, max_bytes)
+            if plates[chain]:
+                data = plate_png(data, PLATES[plates[chain]], max_bytes)
+            target = staged / path.name
+            target.write_bytes(data)
+            total += len(read_logo(target, max_bytes))
+            require(total <= max_total, f"loga přesahují {max_total} B")
+        staged.rename(output)
+
+
 def process(directory: Path, source: Path | None, max_bytes: int, max_files: int, max_total: int) -> None:
     catalog = directory / "chains.json"
     chains = json.loads(catalog.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
@@ -151,12 +217,22 @@ def process(directory: Path, source: Path | None, max_bytes: int, max_files: int
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sada", type=Path)
-    parser.add_argument("--zdroj", type=Path, help="doplnit PNG z tohoto adresáře do pracovní sady")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--zdroj", type=Path, help="doplnit PNG z tohoto adresáře do pracovní sady")
+    mode.add_argument("--pripravit-png", type=Path, metavar="ORIGINALY",
+                      help="připravit samostatná PNG z log bez podložek do nového adresáře sada")
+    parser.add_argument("--tabulka", type=Path, help="volby podložek (výchozí ORIGINALY/zdroje.tsv)")
     parser.add_argument("--max-bytes", type=int, default=MAX_BYTES, help="nejvyšší velikost jednoho loga v B")
     parser.add_argument("--max-files", type=int, default=MAX_FILES, help="nejvyšší počet log")
     parser.add_argument("--max-total", type=int, default=MAX_TOTAL, help="nejvyšší celková velikost log v B")
     args = parser.parse_args()
     try:
-        process(args.sada, args.zdroj, args.max_bytes, args.max_files, args.max_total)
+        if args.pripravit_png is not None:
+            prepare_pngs(args.pripravit_png, args.tabulka or args.pripravit_png / "zdroje.tsv",
+                         args.sada, args.max_bytes, args.max_files, args.max_total)
+        else:
+            if args.tabulka is not None:
+                parser.error("--tabulka vyžaduje --pripravit-png")
+            process(args.sada, args.zdroj, args.max_bytes, args.max_files, args.max_total)
     except (OSError, ValueError) as error:
         sys.exit(f"chyba: {error}")
