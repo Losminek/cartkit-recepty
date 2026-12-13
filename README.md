@@ -28,9 +28,10 @@ sady tento allowlist ani limity nerozšiřuje.
 
 ## Jak aplikace sadu čte
 
-Sada r2 používá `schemaVersion: 2` a `minAppVersionCode: 10002` (CartKit 1.0.2).
-CartKit 1.0.1 ji odmítne už v hlavičce jako `NEWER_APP`, před stažením receptů a log,
-a dál používá svou přibalenou sadu.
+Sady r2 a r3 používají stejné schéma 2. Sada r2 má `minAppVersionCode` 10002
+(CartKit 1.0.2), r3 kvůli obálkám letáků vyžaduje 10100 (CartKit 1.1.0).
+CartKit 1.0.2 s aktivní r2 na ní zůstane. CartKit 1.0.1 obě vydání odmítne už
+v hlavičce jako `NEWER_APP` a dál používá přibalenou sadu.
 
 1. Nejvýš jednou za 24 hodin stáhne
    `https://github.com/Losminek/cartkit-recepty/releases/latest/download/manifest.json`
@@ -108,7 +109,9 @@ App link: TODO.
   no JavaScript, no expressions, no author-supplied regexes. Allowed hosts and limits are
   hard-coded in the app and a signature never extends them.
 - **How the app reads it.** Schema 2 adds logo files and requires `minAppVersionCode` ≥ 10002.
-  Version 1.0.1 rejects r2 at the header and keeps its bundled recipes. At most once a day it fetches
+  Both r2 and r3 use schema 2. The minimum is 10002 for r2 and 10100 (CartKit 1.1.0) for r3
+  because its recipes include flyer covers. CartKit 1.0.2 keeps an active r2. Version 1.0.1
+  rejects both releases at the header and keeps its bundled recipes. At most once a day the app fetches
   `…/releases/latest/download/manifest.json` and `manifest.sig`, verifies the Ed25519
   signature over the exact manifest bytes against public keys built into the APK, then fetches
   the listed files from the same release `r<sequence>` and checks each length and SHA-256.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sestaví nepodepsané vydání vydani/r<N>/ z receptů v Nakupy a vytvoří deterministický manifest.json.
 #
-#   NAKUPY_DIR=<klon vývojového repa> scripts/sestavit.sh <sequence> <keys/KEYID.pem>
+#   [MIN_APP=<versionCode>] NAKUPY_DIR=<klon vývojového repa> scripts/sestavit.sh <sequence> <keys/KEYID.pem>
 #
 # 1. Zdroj je shared/src/androidMain/assets/flyer/recipes/ v NAKUPY_DIR (bez manifest.json
 #    a manifest.sig). Recepty i loga/ v datovém repu musí být v gitu čisté.
@@ -11,6 +11,7 @@
 #    jinak se vezme pozdější z časů HEAD vývojového repa a posledního commitu měnícího loga/.
 # 4. Manifest vytvoří `ReleaseCli manifest` (Gradle --offline): seřadí soubory, spočítá SHA-256
 #    a velikosti a zvaliduje celou sadu stejným kódem jako aplikace.
+#    MIN_APP určuje minAppVersionCode. Výchozí hodnota je minimum schématu 2 (10002).
 # Skript nic nepodepisuje, nic nestahuje a nic nenahrává. Další krok: scripts/podepsat.sh.
 set -euo pipefail
 
@@ -25,6 +26,11 @@ usage() {
 [[ $# -eq 2 ]] || usage
 sequence=$1 pubkey=$2
 [[ $sequence =~ ^[1-9][0-9]{0,17}$ ]] || chyba "sequence musí být kladné celé číslo"
+min_app=${MIN_APP-$SCHEMA_2_MIN_APP}
+# ReleaseCli čte --min-app jako Kotlin Int.
+if ! [[ $min_app =~ ^[1-9][0-9]{0,9}$ ]] || ((min_app < SCHEMA_2_MIN_APP || min_app > 2147483647)); then
+    chyba "MIN_APP musí být celé číslo bez úvodní nuly v rozsahu $SCHEMA_2_MIN_APP až 2147483647"
+fi
 potrebuje openssl jq git sha256sum od python3
 nakupy=${NAKUPY_DIR:?Nastav NAKUPY_DIR na kořen klonu vývojového repa CartKit}
 zdroj=$nakupy/shared/src/androidMain/assets/flyer/recipes
@@ -85,7 +91,7 @@ done
 
 [[ ! -L $repo_root/loga && -d $repo_root/loga ]] || chyba "chybí adresář zdrojových log"
 zpracuj_loga "$work/sada" --zdroj "$repo_root/loga"
-release_cli manifest "$work/sada" "$sequence" "$issued" "$key" --min-app "$SCHEMA_2_MIN_APP"
+release_cli manifest "$work/sada" "$sequence" "$issued" "$key" --min-app "$min_app"
 [[ -f $work/sada/manifest.json ]] || chyba "ReleaseCli nevytvořil manifest.json"
 
 mkdir -p -- "$repo_root/vydani"
@@ -96,7 +102,7 @@ mv -T -- "$stage" "$cil"
 stage=''
 
 echo "Sestaveno: $cil"
-echo "  sequence=$sequence issuedAt=$issued keyId=$key"
+echo "  sequence=$sequence issuedAt=$issued keyId=$key minAppVersionCode=$min_app"
 echo "  zdroj: vývojové repo CartKit @$nakupy_commit (zapiš do poznámek k vydání)"
 echo "  manifest-sha256=$(sha256sum <"$cil/manifest.json" | cut -c1-64)"
 echo "Zkontroluj soubory a pokračuj: scripts/podepsat.sh $cil <privátní-klíč.pem>"
