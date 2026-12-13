@@ -1,0 +1,198 @@
+[
+  {
+    "chainId": "lidl",
+    "webUrl": "https://www.lidl.cz/c/akcni-letak/s10008644",
+    "recipe": "lidl.json",
+    "kupiUrl": "https://www.kupi.cz/slevy/lidl",
+    "logo": "logo-lidl.png"
+  },
+  {
+    "chainId": "kaufland",
+    "webUrl": "https://prodejny.kaufland.cz/letak.html",
+    "recipe": "kaufland.json",
+    "stores": "kaufland-prodejny.json",
+    "kupiUrl": "https://www.kupi.cz/slevy/kaufland",
+    "logo": "logo-kaufland.png"
+  },
+  {
+    "chainId": "penny",
+    "webUrl": "https://www.penny.cz/letaky",
+    "recipe": "penny.json",
+    "kupiUrl": "https://www.kupi.cz/slevy/penny-market",
+    "logo": "logo-penny.png"
+  },
+  {
+    "chainId": "albert",
+    "webUrl": "https://www.albert.cz/aktualni-letaky",
+    "recipe": null,
+    "kupiUrl": "https://www.kupi.cz/slevy/albert",
+    "logo": "logo-albert.png"
+  },
+  {
+    "chainId": "billa",
+    "webUrl": "https://www.billa.cz/akcni-letaky",
+    "recipe": "billa.json",
+    "kupiUrl": "https://www.kupi.cz/slevy/billa",
+    "logo": "logo-billa.png"
+  },
+  {
+    "chainId": "tesco",
+    "webUrl": "https://www.itesco.cz/akcni-nabidky/letaky-a-katalogy",
+    "recipe": null,
+    "kupiUrl": "https://www.kupi.cz/slevy/tesco",
+    "logo": "logo-tesco.png"
+  },
+  {
+    "chainId": "globus",
+    "webUrl": "https://www.globus.cz/globus/letaky",
+    "recipe": "globus.json",
+    "stores": "globus-prodejny.json",
+    "kupiUrl": "https://www.kupi.cz/slevy/globus",
+    "logo": "logo-globus.png"
+  },
+  {
+    "chainId": "coop",
+    "logo": "logo-coop.png"
+  },
+  {
+    "chainId": "makro",
+    "webUrl": "https://letaky.makro.cz/",
+    "logo": "logo-makro.png"
+  },
+  {
+    "chainId": "jip"
+  },
+  {
+    "chainId": "dm",
+    "webUrl": "https://www.dm.cz/vyprodej",
+    "recipe": null,
+    "kupiUrl": "https://www.kupi.cz/slevy/dm-drogerie-markt",
+    "logo": "logo-dm.png"
+  },
+  {
+    "chainId": "rossmann",
+    "webUrl": "https://www.rossmann.cz/obsah/akce-a-letaky",
+    "recipe": "rossmann.json",
+    "kupiUrl": "https://www.kupi.cz/slevy/rossmann",
+    "logo": "logo-rossmann.png"
+  },
+  {
+    "chainId": "teta",
+    "webUrl": "https://www.tetadrogerie.cz/letak",
+    "recipe": "teta.json",
+    "kupiUrl": "https://www.kupi.cz/slevy/teta-drogerie",
+    "logo": "logo-teta.png"
+  },
+  {
+    "chainId": "douglas",
+    "logo": "logo-douglas.png"
+  },
+  {
+    "chainId": "notino",
+    "logo": "logo-notino.png"
+  },
+  {
+    "chainId": "marionnaud",
+    "logo": "logo-marionnaud.png"
+  },
+  {
+    "chainId": "fann",
+    "logo": "logo-fann.png"
+  },
+  {
+    "chainId": "drmax",
+    "logo": "logo-drmax.png"
+  },
+  {
+    "chainId": "benu",
+    "logo": "logo-benu.png"
+  },
+  {
+    "chainId": "decathlon",
+    "logo": "logo-decathlon.png"
+  },
+  {
+    "chainId": "sportisimo",
+    "logo": "logo-sportisimo.png"
+  },
+  {
+    "chainId": "hm",
+    "logo": "logo-hm.png"
+  },
+  {
+    "chainId": "ccc",
+    "logo": "logo-ccc.png"
+  },
+  {
+    "chainId": "deichmann",
+    "logo": "logo-deichmann.png"
+  },
+  {
+    "chainId": "bata",
+    "logo": "logo-bata.png"
+  },
+  {
+    "chainId": "ikea",
+    "logo": "logo-ikea.png"
+  },
+  {
+    "chainId": "obi",
+    "webUrl": "https://www.obi.cz/nabidky/aktualni-letak",
+    "logo": "logo-obi.png"
+  },
+  {
+    "chainId": "bauhaus",
+    "webUrl": "https://www.bauhaus.cz/katalogy",
+    "logo": "logo-bauhaus.png"
+  },
+  {
+    "chainId": "mountfield",
+    "logo": "logo-mountfield.png"
+  },
+  {
+    "chainId": "xxxlutz",
+    "logo": "logo-xxxlutz.png"
+  },
+  {
+    "chainId": "datart",
+    "webUrl": "https://www.datart.cz/letak",
+    "logo": "logo-datart.png"
+  },
+  {
+    "chainId": "shell",
+    "logo": "logo-shell.png"
+  },
+  {
+    "chainId": "omv",
+    "logo": "logo-omv.png"
+  },
+  {
+    "chainId": "orlen",
+    "logo": "logo-orlen.png"
+  },
+  {
+    "chainId": "mol",
+    "logo": "logo-mol.png"
+  },
+  {
+    "chainId": "dracik",
+    "logo": "logo-dracik.png"
+  },
+  {
+    "chainId": "tchibo",
+    "logo": "logo-tchibo.png"
+  },
+  {
+    "chainId": "superzoo",
+    "webUrl": "https://www.superzoo.cz/akce/",
+    "logo": "logo-superzoo.png"
+  },
+  {
+    "chainId": "luxor",
+    "logo": "logo-luxor.png"
+  },
+  {
+    "chainId": "dobrovsky",
+    "logo": "logo-dobrovsky.png"
+  }
+]
